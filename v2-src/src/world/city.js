@@ -3,7 +3,7 @@ import { G, CG, groups, ALL } from '../core/ctx.js';
 import { rng, Inst, merge, boxG, cylG, sphG, paint, xf, canvasTex, V3, yawQ, clamp, rand, hyp, rboxG } from '../core/util.js';
 import { CITY_Y, STEP, LINES, ROAD, CITY, U, heightAt } from './terrain.js';
 
-export const SW = 0.16, buildings = [], houses = [], pools = {}, stations = [], blocks = [];
+export const SW = 0.16, ladders = [], buildings = [], houses = [], pools = {}, stations = [], blocks = [];
 const MAP = ['HHOHGH', 'HTTTTH', 'OTPTTO', 'HTTKTO', 'GOTTTH', 'HHHOHH'];
 export const blockAt = (x, z) => { const i = Math.floor((x + CITY) / STEP), j = Math.floor((z + CITY) / STEP); return i >= 0 && j >= 0 && i < 6 && j < 6 ? MAP[j][i] : null; };
 export function onBlock(x, z) { if (Math.abs(x) > CITY || Math.abs(z) > CITY) return false; const fx = (((x + CITY) % STEP) + STEP) % STEP, fz = (((z + CITY) % STEP) + STEP) % STEP, r = ROAD / 2; return fx > r && fx < STEP - r && fz > r && fz < STEP - r; }
@@ -14,7 +14,7 @@ export const fixedBox = (hx, hy, hz, x, y, z, yaw = 0, data = null) => {
 };
 
 function facadeMat() {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }); m.defines.GRIT = '(1.-gGl)*.9';
   m.onBeforeCompile = (s) => {
     s.uniforms.uN = U.night; s.uniforms.uTm = U.time;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -40,6 +40,7 @@ function facadeMat() {
         float on=shop?1.:step(.52,rn); float lamp=mix(.16,on*.8+.03,uN); vec3 warm=mix(vec3(1.,.78,.5),vec3(.75,.9,1.),step(.8,rn2)); vec3 inner=ic*lamp*mix(vec3(1.),warm,uN);
         inner=mix(inner,vec3(.3,.27,.24)*lamp,far); float bl=step(.7,rn2)*step(1.-rn*.6,f.y); inner=mix(inner,vec3(.75,.7,.62)*(.25+lamp*.35),bl*(1.-far)*(shop?0.:1.));
         vec3 wall=diffuseColor.rgb; float gr=hh(floor(vec2(u*1.6+step(.5,fract(v*1.1))*.5,v*2.2))+vSt.x); wall*=mix(1.,.84+.24*gr,(1.-gl)*(1.-far)); float line=smoothstep(.05,.02,abs(f.y-.02))*(shop?0.:1.); wall*=1.-.25*line; wall*=mix(.72,1.,smoothstep(0.,2.5,v)); if(shop) wall*=.8;
+        if(!shop&&far<.95){ vec2 wd=vec2(ww,FH), dq=(abs(f-.5)-(.5-mg))*wd; float rim=max(dq.x,dq.y), kr=(1.-far)*(1.-gl); float fr=smoothstep(.17,.13,rim)*step(0.,rim); wall=mix(wall,wall*1.28+.05,fr*kr); float sill=step(f.y*FH,mg.y*FH)*step((mg.y-.05)*FH,f.y*FH)*step(abs(f.x-.5),.5-mg.x*.55); wall=mix(wall,wall*1.5+.06,sill*kr); wall*=1.-.45*kr*smoothstep(.34,.0,(mg.y-.05-f.y)*FH)*step(f.y,mg.y-.05)*step(abs(f.x-.5),.5-mg.x*.5); float mul=step(abs(f.x-.5)*ww,.035)+step(abs(f.y-.56)*FH,.03); inner*=1.-.75*min(mul,1.)*(1.-far); inner*=mix(1.,smoothstep(0.,.5,(1.-mg.y-f.y)*FH),.75*(1.-gl)); }
         diffuseColor.rgb=mix(wall,mix(vec3(.05,.08,.10),vec3(.32,.5,.58),gl*.8),win); gGl=win*(1.-far*.4); gEm=inner*win;
       } else { diffuseColor.rgb*=.6; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.07,gGl);')
@@ -56,7 +57,7 @@ export function initPools() {
   const s = G.scene, unit = new THREE.BoxGeometry(1, 1, 1); unit.translate(0, 0.5, 0);
   const fac = unit.clone(); const st = new THREE.InstancedBufferAttribute(new Float32Array(260 * 4), 4); fac.setAttribute('aSt', st);
   pools.fac = new Inst(s, fac, facadeMat(), 260); pools.fac.st = st;
-  const std = new THREE.MeshStandardMaterial({ roughness: 0.78 }), cu = rboxG(1, 1, 1, 0.012, 0xffffff, 0, 0, 0, 0, 0, 0, 1);
+  const std = new THREE.MeshStandardMaterial({ roughness: 0.78 }), grit = (std.defines.GRIT = '.8'), cu = rboxG(1, 1, 1, 0.012, 0xffffff, 0, 0, 0, 0, 0, 0, 1);
   pools.box = new Inst(s, cu, std, 3200);
   const gl = new THREE.MeshStandardMaterial({ color: 0x9fc6d8, roughness: 0.06, metalness: 0.7, emissive: 0xffc070, emissiveIntensity: 0 }); G.houseGlass = gl; pools.glass = new Inst(s, new THREE.BoxGeometry(1, 1, 1), gl, 700, { cast: false });
   const pr = new THREE.BufferGeometry(); // gable prism, unit: x -.5...5, y 0..1, z -.5...5
@@ -66,6 +67,10 @@ export function initPools() {
   pools.ac = new Inst(s, merge([rboxG(2, 1.4, 1.6, 0.1, 0xc9ced2, 0, 0.7), cylG(0.55, 0.55, 0.12, 0x4a5258, 0, 1.42, 0), boxG(0.2, 0.9, 1.2, 0x7d868c, 1.02, 0.7)]), vc, 90);
   pools.tank = new Inst(s, merge([cylG(1.5, 1.5, 2.6, 0xa8673d, 0, 3.2, 0), cylG(0.05, 1.75, 1, 0x7c4527, 0, 5, 0), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => cylG(0.09, 0.09, 2, 0x55423a, a, 1, b)), cylG(1.53, 1.53, 0.12, 0x5e5148, 0, 2.6, 0), cylG(1.53, 1.53, 0.12, 0x5e5148, 0, 3.9, 0)]), vc, 30);
   pools.antenna = new Inst(s, merge([cylG(0.06, 0.16, 9, 0xd8dde0, 0, 4.5, 0), cylG(0.03, 0.03, 2.4, 0xd8dde0, 0, 6, 0, 0, 0, Math.PI / 2), sphG(0.22, 0xff3322, 0, 9.1, 0)]), vc, 20);
+  // fire ladder: a two metre module that is stretched to fit, plus a hoop that sticks out over the roof edge
+  const lad = [cylG(0.06, 0.06, 2, 0xffffff, -0.5, 1, 0, 0, 0, 0, 7), cylG(0.06, 0.06, 2, 0xffffff, 0.5, 1, 0, 0, 0, 0, 7), boxG(0.07, 0.07, 0.42, 0x8a8f96, -0.5, 1, -0.22), boxG(0.07, 0.07, 0.42, 0x8a8f96, 0.5, 1, -0.22)]; for (let i = 0; i < 5; i++) lad.push(cylG(0.045, 0.045, 1, 0xffffff, 0, 0.2 + i * 0.4, 0, 0, 0, Math.PI / 2, 6));
+  const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.25 }); pools.ladder = new Inst(s, merge(lad), lm, 2400, { cull: true, rad: 3 });
+  pools.hoop = new Inst(s, merge([...[-0.5, 0.5].flatMap((x) => [cylG(0.07, 0.07, 1.5, 0xffc62e, x, 0.75, 0, 0, 0, 0, 8), cylG(0.07, 0.07, 1.5, 0xffc62e, x, 0.75, -1.5, 0, 0, 0, 8), cylG(0.07, 0.07, 1.6, 0xffc62e, x, 1.5, -0.75, Math.PI / 2, 0, 0, 8), sphG(0.09, 0xffc62e, x, 1.5, 0), sphG(0.09, 0xffc62e, x, 1.5, -1.5)])]), lm, 220, { cull: true, rad: 3 });
   const atlas = canvasTex(1024, 1024, (c) => { SHOPS.forEach((n, i) => { const y = i * 64, h = (i * 47) % 360; c.fillStyle = `hsl(${h},68%,${i % 3 ? 34 : 88}%)`; c.fillRect(0, y, 1024, 64); c.fillStyle = i % 3 ? '#fff6dc' : `hsl(${h},75%,28%)`; c.font = '900 50px "Lilita One", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 512, y + 35, 960); }); });
   const sg = new THREE.PlaneGeometry(1, 1), sa = new THREE.InstancedBufferAttribute(new Float32Array(130), 1); sg.setAttribute('aRow', sa); const sm = new THREE.MeshStandardMaterial({ map: atlas, emissiveMap: atlas, emissive: 0xffffff, emissiveIntensity: 0.2, roughness: 0.5, side: THREE.DoubleSide }); G.signMat = sm;
   sm.onBeforeCompile = (o) => { o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRow;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvec2 su=vec2(uv.x,(15.-aRow+uv.y)/16.); vMapUv=su; vEmissiveMapUv=su;'); }; pools.sign = new Inst(s, sg, sm, 130, { cast: false, color: false }); pools.sign.row = sa;
@@ -78,10 +83,10 @@ function facade(b, x, y, z, w, h, d, color, seed, ww, fh, gl) { const p = part(b
 function tower(r, x, z, w, d, h, face) {
   const y = CITY_Y + SW, b = { type: 'tower', x, z, w, d, h, y, parts: [], cols: [], hp: h * 1.6 + 25, maxHp: h * 1.6 + 25, alive: true, t: 0 }; const style = r(), seed = r();
   const kind = h > 34 ? (style < 0.6 ? 'modern' : 'conc') : style < 0.5 ? 'brick' : 'conc', col = r.pick(PAL[kind]), gl = kind === 'modern' ? 0.92 : r() * 0.35, ww = kind === 'modern' ? 2.6 : r.range(2.6, 3.4), fh = 3.4;
-  const tiers = h > 40 ? (r() < 0.6 ? 3 : 2) : h > 24 && r() < 0.5 ? 2 : 1; let ty = y, tw = w, td = d, left = h;
+  const tiers = h > 40 ? (r() < 0.6 ? 3 : 2) : h > 24 && r() < 0.5 ? 2 : 1; let ty = y, tw = w, td = d, left = h, low = y; const lf = r.pick(face), ls = r() < 0.5 ? -1 : 1;
   for (let i = 0; i < tiers; i++) {
-    const th = i === tiers - 1 ? left : left * r.range(0.4, 0.58); facade(b, x, ty, z, tw, th, td, col, seed + i * 0.13, ww, fh, gl); b.cols.push(fixedBox(tw / 2, th / 2 + 0.25, td / 2, x, ty + th / 2 + 0.25, z, 0, b)); b.top = ty + th + 0.5; ty += th; left -= th;
-    part(b.parts, pools.box, x, ty + 0.25, z, 0, 0, 0, tw + 0.5, 0.5, td + 0.5, new THREE.Color(col).multiplyScalar(0.75)); if (i < tiers - 1) { tw *= 0.74; td *= 0.74; }
+    const th = i === tiers - 1 ? left : left * r.range(0.4, 0.58); facade(b, x, ty, z, tw, th, td, col, seed + i * 0.13, ww, fh, gl); b.cols.push(fixedBox(tw / 2, th / 2 + 0.25, td / 2, x, ty + th / 2 + 0.25, z, 0, b)); b.top = ty + th + 0.5; ladder(b, lf, ls, tw, td, low, b.top); low = b.top; ty += th; left -= th;
+    part(b.parts, pools.box, x, ty + 0.25, z, 0, 0, 0, tw + 0.5, 0.5, td + 0.5, new THREE.Color(col).multiplyScalar(0.75)); if (i < tiers - 1) { tw = Math.min(tw * 0.74, tw - 4.2); td = Math.min(td * 0.74, td - 4.2); }
   }
   if (r() < 0.55) part(b.parts, pools.ac, x + r.range(-tw, tw) * 0.25, ty + 0.5, z + r.range(-td, td) * 0.25, 0, r.int(0, 3) * 1.57, 0, 1.2, 1.2, 1.2);
   if (h < 34 && r() < 0.45) part(b.parts, pools.tank, x - tw * 0.2, ty + 0.5, z + td * 0.2, 0, 0, 0, 1, 1, 1); else if (h > 44) part(b.parts, pools.antenna, x, ty + 0.4, z, 0, 0, 0, 1.4, 1.4, 1.4);
@@ -90,6 +95,10 @@ function tower(r, x, z, w, d, h, face) {
   for (const f of face) { const [nx, nz] = f, yaw = Math.atan2(nx, nz), off = nx ? w / 2 : d / 2, L = (nx ? d : w) * 0.72; const sp = part(b.parts, pools.sign, x + nx * (off + 0.14), y + 3.95, z + nz * (off + 0.14), 0, yaw, 0, Math.min(L, 9), 0.95, 1); if (sp) { pools.sign.row.setX(sp.id, row); pools.sign.row.needsUpdate = true; }
     part(b.parts, pools.box, x + nx * (off + 0.8), y + 3.1, z + nz * (off + 0.8), 0.28, yaw, 0, L, 0.1, 1.7, ac); }
   buildings.push(b); return b;
+}
+function ladder(b, [nx, nz], s, tw, td, y0, y1) { // y0: ground or lower roof, y1: roof this ladder reaches
+  if (y1 - y0 < 3) return; const off = (nx ? tw : td) / 2 + 0.42, al = ((nx ? td : tw) / 2 - 1.05) * s, x = b.x + nx * off + nz * al, z = b.z + nz * off + nx * al, yaw = Math.atan2(nx, nz), H = y1 - y0 - 0.1, n = Math.round(H / 2);
+  for (let i = 0; i < n; i++) part(b.parts, pools.ladder, x, y0 + 0.1 + (i * H) / n, z, 0, yaw, 0, 1, H / n / 2, 1, 0xe2382c); part(b.parts, pools.hoop, x, y1, z, 0, yaw, 0, 1, 1, 1, 0xffffff); ladders.push({ b, x, z, nx, nz, y0, y1 });
 }
 function house(r, x, z, yaw) {
   const w = r.range(10, 12), d = r.range(8.5, 10), h = 3.5, y = CITY_Y + SW, b = { type: 'house', x, z, w, d, h: h + 3, y, yaw, parts: [], roof: [], cols: [], hp: 45, maxHp: 45, alive: true, inside: false }; const col = r.pick(PAL.house), rc = r.pick(PAL.roof), T = 0.3;
@@ -110,7 +119,7 @@ function house(r, x, z, yaw) {
   b.parts.push(...[]); b.table = at(-w * 0.15, -d * 0.05); b.pick = at(w * 0.18, -d * 0.02); b.front = at(0, d / 2 + 3); b.roofCol = fixedBox(w / 2, 0.15, d / 2, x, y + h + 1.1, z, yaw, b); b.cols.push(b.roofCol); houses.push(b); buildings.push(b); return b;
 }
 function streets() {
-  const mk = (draw, w, h) => new THREE.MeshStandardMaterial({ map: canvasTex(w, h, draw, { repeat: true }), roughness: 0.9 });
+  const mk = (draw, w, h) => { const m = new THREE.MeshStandardMaterial({ map: canvasTex(w, h, draw, { repeat: true }), roughness: 0.9 }); m.defines.GRIT = '1.'; return m; };
   const asphalt = (c, w, h) => { c.fillStyle = '#5b5955'; c.fillRect(0, 0, w, h); const r = rng(w); for (let i = 0; i < w * h * 0.06; i++) { const v = 70 + r() * 50; c.fillStyle = `rgba(${v},${v},${v + 6},.3)`; c.fillRect(r() * w, r() * h, 2, 2); } };
   const seg = mk((c, w, h) => { asphalt(c, w, h); c.fillStyle = '#ffcf4a'; for (let i = 0; i < 6; i++) c.fillRect(w / 2 - 3, (i + 0.2) * h / 6, 6, h / 10); c.fillStyle = '#efe9da'; c.fillRect(8, 0, 5, h); c.fillRect(w - 13, 0, 5, h); for (const y of [6, h - 46]) for (let i = 0; i < 8; i++) c.fillRect(22 + i * 28, y, 16, 40); for (const y of [52, h - 58]) c.fillRect(y < 100 ? 14 : w / 2 + 4, y, w / 2 - 18, 6); }, 256, 1024);
   const cross = mk(asphalt, 256, 256), segG = [], crG = [], y = CITY_Y + 0.03, L = STEP - ROAD;
@@ -121,7 +130,7 @@ function streets() {
   const ap = [quad(0, -188, ROAD, 8), quad(0, 188, ROAD, 8), quad(188, 0, 8, ROAD), quad(-188, 0, 8, ROAD)], am = new THREE.Mesh(merge(ap), cross); am.receiveShadow = true; G.scene.add(am);
   const pave = canvasTex(256, 256, (c, w) => { c.fillStyle = '#cfc6b6'; c.fillRect(0, 0, w, w); const r = rng(3); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const v = 188 + r() * 30; c.fillStyle = `rgb(${v},${v - 7},${v - 20})`; c.fillRect(i * 32 + 1, j * 32 + 1, 30, 30); } }, { repeat: true });
   const lawn = canvasTex(256, 256, (c, w) => { c.fillStyle = '#6fa63c'; c.fillRect(0, 0, w, w); const r = rng(8); for (let i = 0; i < 5000; i++) { c.fillStyle = `hsl(${88 + r() * 24},${45 + r() * 20}%,${30 + r() * 20}%)`; c.fillRect(r() * w, r() * w, 2, 4); } }, { repeat: true });
-  const pm = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.85 }), lm = new THREE.MeshStandardMaterial({ map: lawn, roughness: 1 }), pg = [], lg = [], cg = [];
+  const pm = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.85 }), gr1 = (pm.defines.GRIT = '1.1'), lm = new THREE.MeshStandardMaterial({ map: lawn, roughness: 1 }), pg = [], lg = [], cg = [];
   const slab = (x, z, w, d, h, y0) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y0 + h / 2, z); const p = g.attributes.position, uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < p.count; i++) if (n.getY(i) > 0.5) uv.setXY(i, p.getX(i) / 8, p.getZ(i) / 8); else uv.setXY(i, 0.5, 0.5); return g; };
   for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
     const x = -150 + i * STEP, z = -150 + j * STEP, t = MAP[j][i]; pg.push(slab(x, z, L, L, SW, CITY_Y)); cg.push(slab(x, z, L + 0.36, L + 0.36, SW - 0.03, CITY_Y)); if (t === 'H' || t === 'K') lg.push(slab(x, z, L - 7, L - 7, 0.03, CITY_Y + SW)); fixedBox(L / 2, 0.5, L / 2, x, CITY_Y + SW - 0.5, z); blocks.push({ x, z, t, i, j });

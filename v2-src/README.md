@@ -22,6 +22,12 @@ Open `dist/index.html` in Chrome, or run the dev server:
 Survive long enough in Free Roam or Time Trial and a **zombie apocalypse** may break out. Headbutt zombies to cure them.
 Four bites turn you into a zombie goat for a few seconds. The menu button "Zombies" sets it to Someday, Soon (Free Roam: after 15 seconds) or Off.
 
+## Staying alive
+
+The goat has a health bar. Police, zombies, traffic, explosions, sharks, drowning and long falls all hurt.
+Drops up to 8 m are free; from about 35 m the pavement wins. Run against a red **fire ladder** to climb a tower, or walk over the edge at its top to slide down safely.
+Stand still on grass to eat and heal, or find an apple. Free Roam ends when you are knocked out; in Time Trial it costs 10 seconds; in Boss Mode your score is your health.
+
 ## Controls
 
 | | On foot | In a car |

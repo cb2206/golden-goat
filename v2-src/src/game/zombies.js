@@ -33,7 +33,7 @@ function finish() {
 export function initZombies(a) {
   api = a; const L = (e, f) => G.listen(e, (...x) => { if (!G.wild) f(...x); });
   L('person', (p) => { if (!p.zom || p.counted) return; p.counted = true; Z.cured++; G.award(10, p.pos); sfx.play('cure', p.pos); });
-  L('zombieHit', (p) => { if (!Z.on || G.zombieGoat > 0 || !hurt(p.pos, 0.55, { stun: 0.3, up: 6 })) return; Z.inf += 0.25; G.particles.confetti(goat.pos, 16, GREEN, 6, 0.22); sfx.play('splat', goat.pos); if (Z.inf >= 1) { Z.inf = 0; G.zombieGoat = 7; api.penalty(100, 'zgoat'); sfx.play('groan', null, 1.8); panic(goat.pos, 30, 5); } else api.penalty(10, 'slimed'); });
+  L('zombieHit', (p) => { if (!Z.on || G.zombieGoat > 0 || !hurt(p.pos, 0.55, { stun: 0.3, up: 6 })) return; Z.inf += 0.25; G.particles.confetti(goat.pos, 16, GREEN, 6, 0.22); sfx.play('splat', goat.pos); if (Z.inf >= 1) { Z.inf = 0; G.zombieGoat = 7; api.penalty(100, 'zgoat'); G.hit(18, 'zombie'); sfx.play('groan', null, 1.8); panic(goat.pos, 30, 5); } else { api.penalty(10, 'slimed'); G.hit(16, 'zombie'); } });
   L('zombieCar', (p) => { const c = goat.inCar; if (!c || !Z.on) return; G.cars.damage(c, 1.6); c.body.applyImpulse({ x: 0, y: c.body.mass() * 1.6, z: 0 }, true); sfx.play('metal', p.pos, 0.6); G.shake(0.15); });
 }
 export function updateZombies(dt) {

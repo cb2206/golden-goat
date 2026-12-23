@@ -1,6 +1,7 @@
 // Island heightfield, road network data, terrain mesh + collider, water, grass.
 import * as THREE from 'three';
 import { G, CG, groups, ALL } from '../core/ctx.js';
+import { blockAt } from './city.js';
 import { fbm, noise2, smooth, lerp, clamp, hyp, canvasTex, rng } from '../core/util.js';
 
 export const N = 300, CELL = 3, HALF = (N * CELL) / 2, WATER = 0, CITY_Y = 4;
@@ -60,7 +61,7 @@ export function buildTerrain() {
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const c = Math.max(Math.abs(i * CELL - HALF), Math.abs(j * CELL - HALF)); if (c < CITY + 6) RD[j * (N + 1) + i] = 0; }
   // peak ramp launch direction: toward the city
   const a = Math.atan2(-MOUNT.x, -MOUNT.z); peakRamp = { x: MOUNT.x + Math.sin(a) * 17, z: MOUNT.z + Math.cos(a) * 17, yaw: a };
-  mesh(); collider(); roadMeshes(); water(); grass();
+  mesh(); collider(); roadMeshes(); water(); if (G.lowFx) grass(9500, 38, 0.085, 0); else { grass(44000, 48, 0.078, 0); grass(38000, 15, 0.038, 1); }
 }
 export function heightAt(x, z) {
   const u = clamp((x + HALF) / CELL, 0, N - 1e-4), v = clamp((z + HALF) / CELL, 0, N - 1e-4), i = u | 0, j = v | 0, fx = u - i, fz = v - j;
@@ -96,7 +97,7 @@ function mesh() {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   heightTex = new THREE.DataTexture(hf, n1, n1, THREE.RedFormat, THREE.HalfFloatType); heightTex.magFilter = heightTex.minFilter = THREE.LinearFilter; heightTex.needsUpdate = true;
   maskTex = new THREE.DataTexture(mask, n1, n1, THREE.RGBAFormat); maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter; maskTex.needsUpdate = true;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 }); mat.defines.GRIT = '1.6';
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -126,7 +127,7 @@ function roadMeshes() {
       if (i) { const q = (i - 1) * (M + 1); for (let k = 0; k < M; k++) { const A = q + k, B = A + 1, C = A + M + 1, D = C + 1; ind.push(A, B, C, B, D, C); } }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ind); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: r.dirt ? dirtTex : tex, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide })); m.receiveShadow = true; G.scene.add(m);
+    const rm = new THREE.MeshStandardMaterial({ map: r.dirt ? dirtTex : tex, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }); rm.defines.GRIT = r.dirt ? '2.' : '1.'; const m = new THREE.Mesh(g, rm); m.receiveShadow = true; G.scene.add(m);
   }
 }
 export const U = { time: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, night: { value: 0 }, player: { value: new THREE.Vector3() }, storm: { value: 0 }, cloud: { value: 0 }, snow: { value: 0 }, fog: { value: 0 }, bow: { value: 0 }, fogD: { value: 0.002 }, bend: { value: new THREE.Vector4(0, 0, 0, 0) } };
@@ -154,23 +155,28 @@ function water() {
   const m = new THREE.Mesh(g, mat); m.position.y = WATER; m.renderOrder = 2; G.scene.add(m); G.water = m;
 }
 export let grassMesh;
-function grass() {
-  const cnt = G.lowFx ? 14000 : 60000, R = 46, blade = new THREE.BufferGeometry();
-  blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.34, 0.5, 0, 0.34, 0.5, 0, 0, 1, 0], 3)); blade.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
-  const g = new THREE.InstancedBufferGeometry(); g.index = blade.index; g.setAttribute('position', blade.attributes.position); const o = new Float32Array(cnt * 4), r = rng(9); for (let i = 0; i < cnt; i++) o.set([r() * R * 2, r() * R * 2, r(), r()], i * 4); g.setAttribute('o', new THREE.InstancedBufferAttribute(o, 4)); g.instanceCount = cnt;
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide });
+// Grass fields wrap around the player: a wide one, and a dense one with fine blades close by. City parks get a mown version.
+function grass(cnt, R, W, near) {
+  const blade = new THREE.BufferGeometry(); blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.46, 0.32, 0, 0.46, 0.32, 0, -0.3, 0.68, 0, 0.3, 0.68, 0, 0, 1, 0], 3)); blade.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
+  const g = new THREE.InstancedBufferGeometry(); g.index = blade.index; g.setAttribute('position', blade.attributes.position); const o = new Float32Array(cnt * 4), r = rng(9 + near); for (let i = 0; i < cnt; i++) o.set([r() * R * 2, r() * R * 2, r(), r()], i * 4); g.setAttribute('o', new THREE.InstancedBufferAttribute(o, 4)); g.instanceCount = cnt;
+  const park = new Float32Array(36); for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) park[j * 6 + i] = blockAt(-150 + i * STEP, -150 + j * STEP) === 'K' ? 1 : 0;
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.62, side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uT: U.time, uP: U.player, hTex: { value: heightTex }, mTex: { value: maskTex }, uB: U.bend });
+    Object.assign(s.uniforms, { uT: U.time, uP: U.player, hTex: { value: heightTex }, mTex: { value: maskTex }, uB: U.bend, uPk: { value: park }, uSd: U.sunDir, uSc: U.sunCol, uNi: U.night });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 o; uniform float uT; uniform vec3 uP; uniform vec4 uB; uniform sampler2D hTex,mTex; varying vec3 vG;`)
+      attribute vec4 o; uniform float uT; uniform vec3 uP; uniform vec4 uB; uniform float uPk[36]; uniform sampler2D hTex,mTex; varying vec3 vG; varying float vY;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(vec3((o.z-.5)*.7,1.,(o.w-.5)*.7));')
       .replace('#include <begin_vertex>', `
-      vec2 R2=vec2(${(R * 2).toFixed(1)}); vec2 wp=mod(o.xy-uP.xz,R2)-R2*.5+uP.xz; vec2 uv=((wp+${HALF.toFixed(1)})/${CELL}.+.5)/${N + 1}.; vec4 mk=texture2D(mTex,uv); float gh=texture2D(hTex,uv).r;
-      float dd=length(wp-uP.xz); float sc=smoothstep(.35,.8,mk.r+o.z*.3-.15)*smoothstep(${R}.,${(R * 0.7).toFixed(1)},dd); float an=o.w*6.283; float hh=(.28+.42*o.z)*sc*(1.+dd*.008);
-      float wnd=sin(uT*1.7+wp.x*.21+wp.y*.17)*.5+sin(uT*3.1+wp.x*.6)*.2; vec2 aw=wp-uB.xz; float push=smoothstep(uB.w,0.,length(aw))*step(abs(gh-uB.y),2.5); vec2 bn=vec2(.16,.1)*wnd+normalize(aw+.001)*push*.9;
-      float y=position.y; vec3 transformed=vec3(wp.x+cos(an)*position.x*.085*sc*(1.+dd*.03)+bn.x*y*y*hh, gh-.04+y*hh*(1.-push*.6), wp.y+sin(an)*position.x*.085*sc*(1.+dd*.03)+bn.y*y*y*hh);
-      vG=mk.gba*(.62+.62*y)*(0.9+.25*o.w);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
+      vec2 R2=vec2(${(R * 2).toFixed(1)}); vec2 wp=mod(o.xy-uP.xz,R2)-R2*.5+uP.xz; vec2 uv=((wp+${HALF.toFixed(1)})/${CELL}.+.5)/${N + 1}.; vec4 mk=texture2D(mTex,uv); float gh=texture2D(hTex,uv).r; float mow=1.;
+      vec2 pc=(wp+${CITY.toFixed(1)})/${STEP.toFixed(1)}; if(pc.x>0.&&pc.y>0.&&pc.x<6.&&pc.y<6.){ vec2 pf=abs(fract(pc)-.5)*${STEP.toFixed(1)}; float K=uPk[int(floor(pc.y))*6+int(floor(pc.x))]*step(max(pf.x,pf.y),20.4); mk=vec4(K,.155,.34,.045); gh=${(CITY_Y + 0.19).toFixed(2)}; mow=.5; }
+      float dd=length(wp-uP.xz); float clump=.72+.5*sin(wp.x*.7+sin(wp.y*.43)*2.)*sin(wp.y*.61+1.3); float sc=smoothstep(.35,.8,mk.r+o.z*.3-.15)*smoothstep(${R}.,${(R * 0.72).toFixed(1)},dd); float an=o.w*6.283*7.; float hh=(.24+.42*o.z*clump)*sc*mow*(1.+dd*.006);
+      float wnd=sin(uT*1.7+wp.x*.21+wp.y*.17)*.5+sin(uT*3.1+wp.x*.6)*.2; vec2 aw=wp-uB.xz; float push=smoothstep(uB.w,0.,length(aw))*step(abs(gh-uB.y),2.5); vec2 bn=vec2(.16,.1)*wnd+vec2(cos(an*1.7),sin(an*1.7))*.34*o.z+normalize(aw+.001)*push*.9;
+      float y=position.y, fl=step(${G.lowFx ? '.992' : '.986'},fract(o.w*57.31+o.z))*step(.6,mk.r)*step(mow,1.); float wd=${W.toFixed(3)}*sc*(1.+dd*.03); float px=position.x*(fl>.5?(y>.6?2.6:.5):1.); if(fl>.5&&y>.99) px=0.;
+      vec3 transformed=vec3(wp.x+cos(an)*px*wd+bn.x*y*y*hh, gh-.04+y*hh*(1.-push*.6)*(1.+fl*.25), wp.y+sin(an)*px*wd+bn.y*y*y*hh);
+      vec3 tip=mk.gba*vec3(1.35,1.22,.8)+vec3(.03,.035,0.); vG=mix(mk.gba*.42,tip,smoothstep(0.,1.,y))*(.82+.4*fract(o.w*13.7)); if(fl>.5&&y>.6) vG=fract(o.z*7.)<.4?vec3(1.,.95,.9):fract(o.z*7.)<.7?vec3(1.,.72,.06):vec3(.95,.28,.5); vY=y;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG; varying float vY; uniform vec3 uSd,uSc; uniform float uNi;').replace('#include <color_fragment>', 'diffuseColor.rgb=vG;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float bk=pow(max(dot(normalize(-vViewPosition)*mat3(viewMatrix),uSd),0.),3.); totalEmissiveRadiance+=vG*uSc*bk*vY*.55*(1.-uNi); }'); // light shining through the blades
   };
-  grassMesh = new THREE.Mesh(g, mat); grassMesh.frustumCulled = false; grassMesh.receiveShadow = true; G.scene.add(grassMesh);
+  mat.customProgramCacheKey = () => 'grass' + near;
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; G.scene.add(m); grassMesh ||= m; (G.grass ||= []).push(m);
 }
