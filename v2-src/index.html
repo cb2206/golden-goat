@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Golden Goat: Remastered</title>
+<meta name="claude:search" content="Golden Goat Remastered, a 3D open-world slapstick action game in the browser. Play a golden goat that smashes through a cartoon island city, steals cars, swings by its tongue and fights a giant farmer boss. Time trial, boss and free roam modes, with keyboard, mouse, gamepad and touch controls."><meta name="theme-color" content="#173a72">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐐</text></svg>"></head>
+<body>
+<canvas id="game"></canvas>
+<div id="labels"></div><div id="flash"></div><div id="lines"></div>
+<div id="hud" class="hide">
+  <div id="tl"><div id="score">0</div><div id="combo"><b></b><i><u></u></i></div><div id="goal"></div><div id="pows"></div></div>
+  <div id="tr"><div id="timer"></div><div id="heat"></div><canvas id="map" width="320" height="320"></canvas><div id="bells"></div></div>
+  <div id="bossbar"><div id="bossname"></div><div class="bar"><u></u><s></s><em></em><em></em></div><div id="stag"><u></u></div></div>
+  <div id="bossarrow">➤</div>
+  <div id="quests"></div>
+  <div id="br"><div id="car"><div id="speed"></div><div class="nit"><u></u></div></div><div id="inv"><div class="slot" id="hand"></div><div class="slot small" id="back"></div></div></div>
+  <div id="hint"></div><div id="xh"></div>
+</div>
+<div id="toast"></div><div id="bigcard"></div>
+<div id="tc"><div id="joy"><div id="nub"></div></div>
+  <button data-act="jump" id="bJ">⤴</button><button data-act="mega" id="bM">💥</button><button data-act="car" id="bC">🚗</button><button data-act="shoot" id="bS">🔫</button><button data-act="tongue" id="bT">👅</button><button data-act="swap" id="bQ">🔄</button><button data-act="bleat" id="bB">🐐</button></div>
+<button id="pausebtn" class="hide" aria-label="Pause">❚❚</button>
+<div id="ui"></div>
+<div id="load"><div class="logo"><span>GOLDEN</span><span>GOAT</span></div><div class="lb"><u></u></div><p></p></div>
+<script type="module" src="/src/main.js"></script>
+</body></html>

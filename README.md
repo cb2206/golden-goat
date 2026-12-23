@@ -2,47 +2,42 @@
 
 > 🎨 **Game designed by Leonidas (10 years old).**
 
-A browser-based 3D third-person "goat simulator" built with [Three.js](https://threejs.org).
-Rampage through a city as a golden goat: headbutt people and objects, steal and drive
-cars, launch off ramps, swim in the lake — and in **Boss Mode**, find pistols and take
-down a giant farmer end boss.
-
-The interface is available in **English and German** and is selected automatically from
-the browser language (anything other than German falls back to English).
+A 3D goat simulator for the browser. There are two versions, and you can play both.
 
 ## ▶ Play
 
-**[Play it here →](https://cb2206.github.io/golden-goat/)**
+**[Pick a version and play →](https://cb2206.github.io/golden-goat/)**
 
-No install needed — it runs entirely in the browser.
+- **[Version 2: Remastered](https://cb2206.github.io/golden-goat/v2/)**: rebuilt from scratch. Boats, cannons,
+  four islands, a UFO, ten lost kid goats, day and night, rain, snow and thunderstorms, rooftop landings
+  with a jetpack, and Farmer Grimm.
+- **[Version 1: The original](https://cb2206.github.io/golden-goat/v1/)**: 120 seconds of chaos, or a giant boss.
 
-## Controls
+No install needed. English and German, picked from the browser language. Keyboard, gamepad and touch.
 
-**Keyboard**
-- `W/S` move/drive · `A/D` turn/steer
-- `Space` jump (double-jump; land on a car to steal it)
-- `Shift` Mega-smash (goat) / Turbo (car)
-- `E` enter/exit car · `F` shoot · `Q` swap inventory
-- `P` / `Esc` pause
+## What is where
 
-**Touch (phones & tablets):** on-screen joystick + action buttons appear automatically.
-
-## Modes
-- **⏱️ Time Trial** — score as much as possible in 120 seconds.
-- **👹 Boss Mode** — reach 1000 points to summon the end boss; beat it by ramming or
-  shooting it. Drop to 0 points and you lose.
-
-## Tech
-- Single file ([`index.html`](index.html)), Three.js via CDN import map, no build step.
-- Procedural world: terrain height field, lake, curved roads, dense city with enterable
-  houses, traffic, ramps, gas stations, generative music & SFX.
-
-See [`GAME_DESIGN.md`](GAME_DESIGN.md) for the full design & logic reference.
+| Folder | Contents |
+|---|---|
+| [`index.html`](index.html), [`versions.js`](versions.js) | the version picker and its "built by" credits |
+| [`v1/`](v1) | version 1, a single HTML file with Three.js from a CDN, plus its [design document](v1/GAME_DESIGN.md) |
+| [`v2/`](v2) | version 2, built into a single HTML file |
+| [`v2-src/`](v2-src) | version 2 source code and [README](v2-src/README.md) |
 
 ## Run locally
+
 ```bash
 python3 -m http.server 8000
 # then open http://localhost:8000
+```
+
+To change version 2:
+
+```bash
+cd v2-src
+npm install
+npm run dev                      # http://localhost:8725
+npm run build && cp dist/index.html ../v2/index.html
 ```
 
 ---
