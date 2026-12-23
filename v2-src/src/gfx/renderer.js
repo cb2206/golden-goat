@@ -60,17 +60,17 @@ export function setQuality(q) { FX.quality = q; if (ao) ao.enabled = q !== 'low'
 
 // key: hour, sky, horizon, sun colour, sun power, ambient
 const K = [[0, 0x050a20, 0x16264a, 0x9db8ff, 0.5, 0.5], [5, 0x101c44, 0x4a4368, 0xffa070, 0.4, 0.5], [6.3, 0x4a78c0, 0xffb58a, 0xffb070, 2.0, 0.7], [8.5, 0x2f7fe0, 0xc4e2fb, 0xffe7c0, 3.6, 1], [13, 0x1f74e6, 0xbfe0fb, 0xfff4e0, 4.0, 1], [16.5, 0x3079d8, 0xf6dcb4, 0xffdba0, 3.8, 1], [18.6, 0x3f5fae, 0xff9a5c, 0xff9c50, 2.8, 0.8], [19.8, 0x1c2560, 0xb0527a, 0xff7a50, 0.7, 0.6], [21, 0x070d2a, 0x1c2c56, 0x9db8ff, 0.5, 0.5], [24, 0x050a20, 0x16264a, 0x9db8ff, 0.5, 0.5]];
-const ca = new THREE.Color(), cb = new THREE.Color(), v = new THREE.Vector3(), red = new THREE.Color(0x2a0a18), redH = new THREE.Color(0x8c2c2a), _sd = new THREE.Vector3();
+const ca = new THREE.Color(), cb = new THREE.Color(), v = new THREE.Vector3(), red = new THREE.Color(0x2a0a18), redH = new THREE.Color(0x8c2c2a), zomS = new THREE.Color(0x12301c), zomH = new THREE.Color(0x6f9a3c), _sd = new THREE.Vector3();
 export function updateSky(dt) {
   FX.tod = (FX.tod + (FX.hold ? 0 : dt * FX.todSpeed)) % 24; FX.storm = damp(FX.storm, FX.stormTarget, 0.8, dt); const t = FX.tod; let i = 0; while (K[i + 1][0] <= t) i++; const a = K[i], b = K[i + 1], f = (t - a[0]) / (b[0] - a[0]);
   const mix = (n, out) => out.copy(ca.set(a[n])).lerp(cb.set(b[n]), f);
-  mix(1, U.sky.value); mix(2, U.horizon.value); mix(3, U.sunCol.value); const cl = U.cloud.value, hz = U.horizon.value, L = hz.r * 0.3 + hz.g * 0.59 + hz.b * 0.11; U.sky.value.lerp(ca.setRGB(L * 0.5, L * 0.56, L * 0.66), cl * 0.9); hz.lerp(ca.setRGB(L * 0.72, L * 0.78, L * 0.86), cl * 0.85); U.sunCol.value.multiplyScalar(1 - cl * 0.72); U.sky.value.lerp(red, FX.storm * 0.85); hz.lerp(redH, FX.storm * 0.8);
+  mix(1, U.sky.value); mix(2, U.horizon.value); mix(3, U.sunCol.value); const cl = U.cloud.value, hz = U.horizon.value, L = hz.r * 0.3 + hz.g * 0.59 + hz.b * 0.11; U.sky.value.lerp(ca.setRGB(L * 0.5, L * 0.56, L * 0.66), cl * 0.9); hz.lerp(ca.setRGB(L * 0.72, L * 0.78, L * 0.86), cl * 0.85); U.sunCol.value.multiplyScalar(1 - cl * 0.72); U.sky.value.lerp(red, FX.storm * 0.85); hz.lerp(redH, FX.storm * 0.8); const zo = (FX.zom = damp(FX.zom || 0, FX.zomT || 0, 0.9, dt)) * (0.55 + 0.45 * (1 - U.night.value)); if (zo > 0.002) { U.sky.value.lerp(zomS, zo * 0.8); hz.lerp(zomH, zo * 0.72); U.sunCol.value.lerp(ca.set(0xc9ff8a), zo * 0.45).multiplyScalar(1 - zo * 0.35); }
   const isNight = t < 5.4 || t > 20.2, ang = ((t - 6) / 13.4) * Math.PI; // sunrise 6, sunset 19.4
   if (isNight) U.sunDir.value.set(-0.45, 0.72, 0.4).normalize(); else U.sunDir.value.set(Math.cos(ang) * 0.9, Math.max(0.07, Math.sin(ang) * 0.85 + 0.06), 0.42).normalize();
-  U.night.value = 1 - smooth(5.3, 6.8, t) + smooth(18.6, 20.4, t); U.storm.value = FX.storm; const p = lerp(a[4], b[4], f) * (1 - FX.storm * 0.45) * (1 - cl * 0.5);
+  U.night.value = 1 - smooth(5.3, 6.8, t) + smooth(18.6, 20.4, t); U.storm.value = FX.storm; const p = lerp(a[4], b[4], f) * (1 - FX.storm * 0.45) * (1 - cl * 0.5) * (1 - (FX.zom || 0) * 0.35);
   FX.lightning = Math.max(0, FX.lightning - dt * 3.5); if (FX.storm > 0.5 && Math.random() < dt * 0.16) { FX.lightning = 1; G.emit('thunder'); }
   sun.color.copy(U.sunCol.value).lerp(ca.set(0xff8a70), FX.storm * 0.5); sun.intensity = p + FX.lightning * 5; hemi.intensity = lerp(a[5], b[5], f) * 1.0 + U.night.value * 0.3 + FX.lightning * 2; hemi.intensity *= 1 - cl * 0.22; hemi.color.copy(U.sky.value).lerp(ca.set(0xfff2e0), 0.8 - U.night.value * 0.45);
-  G.scene.fog.color.copy(U.horizon.value); U.fogD.value = 0.0013 + FX.storm * 0.0012 + U.fog.value * 0.0125 * (1 - FX.storm * 0.8); G.scene.fog.density = U.fogD.value + Math.round(U.snow.value * 32);
+  G.scene.fog.color.copy(U.horizon.value); U.fogD.value = 0.0013 + (FX.zom || 0) * 0.0032 + FX.storm * 0.0012 + U.fog.value * 0.0125 * (1 - FX.storm * 0.8); G.scene.fog.density = U.fogD.value + Math.round(U.snow.value * 32);
   G.envGround.color.set(0x5d6b48).multiplyScalar(lerp(1, 0.12, U.night.value)); 
   if ((envT -= dt) <= 0) { envT = 6; const old = envRT; envRT = pmrem.fromScene(envScene, 0, 1, 3000); G.scene.environment = envRT.texture; G.scene.environmentIntensity = lerp(0.45, 0.85, U.night.value); old?.dispose(); }
 }

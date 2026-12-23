@@ -48,7 +48,7 @@ export function add(type, x, z, yaw = 0, { s = 1, y, quiet } = {}) {
   const t = T[type]; if (!t) return null; const id = t.inst.alloc(); if (id < 0) return null; y ??= groundY(x, z);
   const p = { type, t, id, x, y, z, yaw, s, pos: V3(x, y, z), q: yawQ(yaw), knocked: false, body: null, col: null, t0: 0, alive: true, r: t.r * s }; t.inst.set(id, p.pos, p.q, s); spawnBody(p); (t.tree ? trees : props).push(p); void quiet; return p;
 }
-function shape(p, dyn) { const R = G.R, t = p.t, [a, b, c] = t.box.map((v) => v * p.s); const d = t.ball ? R.ColliderDesc.ball(a) : t.cyl === 2 ? R.ColliderDesc.cylinder(b, a) : t.cyl ? R.ColliderDesc.cylinder(a, c).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }) : R.ColliderDesc.cuboid(a, b, c); return d.setTranslation(0, b, 0).setDensity(t.dens).setFriction(t.ball ? 0.3 : 0.7).setRestitution(t.ball ? 0.6 : 0.25).setCollisionGroups(groups(CG.PROP, dyn ? CG.STATIC | CG.CAR | CG.PROP | CG.GOAT : t.tree || t.ball ? ALL : CG.PROP | CG.RAG)); }
+function shape(p, dyn) { const R = G.R, t = p.t, [a, b, c] = t.box.map((v) => v * p.s); const d = t.ball ? R.ColliderDesc.ball(a) : t.cyl === 2 ? R.ColliderDesc.cylinder(b, a) : t.cyl ? R.ColliderDesc.cylinder(a, c).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }) : R.ColliderDesc.cuboid(a, b, c); return d.setTranslation(0, b, 0).setDensity(t.dens).setFriction(t.ball ? 0.3 : 0.7).setRestitution(t.ball ? 0.6 : 0.25).setCollisionGroups(groups(CG.PROP, dyn ? CG.STATIC | CG.CAR | CG.PROP | CG.GOAT : t.tree || t.ball ? ALL : CG.PROP | CG.RAG | CG.GOAT)); }
 function spawnBody(p) { const R = G.R; const d = R.RigidBodyDesc.fixed().setTranslation(p.x, p.y, p.z).setRotation(yawQ(p.yaw)); p.body = G.world.createRigidBody(d); p.col = G.world.createCollider(shape(p, false), p.body); p.home = true; G.colMap.set(p.col.handle, p); }
 export function knock(p, from, power = 1, { silent } = {}) {
   if (p.knocked || !p.alive) return false; const R = G.R; p.knocked = true; p.home = false; p.t0 = 0; p.rest = 0;
@@ -60,16 +60,16 @@ export function knock(p, from, power = 1, { silent } = {}) {
   if (p.t.geyser) geysers.push({ x: p.x, y: p.y, z: p.z, t: 14 }); if (p.t.paper) G.particles.confetti(o, 24, [0xffffff, 0xf3ead2, 0xdfe8f5], 6, 0.3); if (p.t.trash) G.particles.confetti(o, 14, [0xffffff, 0x8fcf3c, 0xe84030, 0xf5d13c], 5); if (p.t.fruit) G.particles.confetti(o, 40, [0xe84030, 0xff9d2e, 0x8fcf3c, 0xf5d13c, 0x9a4fc0], 8, 0.32); if (p.t.hayfx) G.particles.confetti(o, 26, [0xe9bf4f, 0xf7da84, 0xc99b34], 6, 0.2); if (p.t.tree || p.t.leaf) G.particles.confetti(V3(o.x, o.y + (p.t.tree ? 2.5 : 0), o.z), p.t.leaf ? 10 : 26, { blossom: [0xf7a8c4, 0xffc9da], autumn: [0xe8912d, 0xf2b63c] }[p.type] || [0x5f9e34, 0x7cb842, 0x4a8a2c], 6, 0.24); if (p.t.lamp) G.particles.spark(V3(o.x, o.y + 4, o.z), 14, 0xfff0a0, 6);
   G.emit('prop', p); return true;
 }
-export const geysers = [];
+export const geysers = []; const cowQ = new THREE.Quaternion(), cowE = new THREE.Euler(), cowP = new THREE.Vector3();
 export function updateProps(dt, pp) {
   for (const list of [props, trees]) for (const p of list) {
-    if (!p.knocked) continue; p.t0 += dt;
+    if (!p.knocked) { if (p.type === 'cow' && hyp(p.x - pp.x, p.z - pp.z) < 110) { const a = G.time + p.x * 3.1, c = Math.sin(a * 0.31), hop = G.zombies || c > 0.96 ? Math.abs(Math.sin(a * 7)) * 0.14 : 0; cowQ.setFromEuler(cowE.set(Math.max(0, -c) * 0.1, p.yaw + Math.sin(a * 0.23) * 0.22, Math.sin(a * 1.1) * 0.018, 'YXZ')); cowP.set(p.x, p.y + hop, p.z); p.t.inst.set(p.id, cowP, cowQ, p.s, p.s * (1 + Math.sin(a * 1.9) * 0.012), p.s); } continue; } p.t0 += dt;
     if (p.alive) { const t = p.body.translation(), r = p.body.rotation(); if (t.y < -20 || !Number.isFinite(t.y)) { p.t0 = 99; } else { if (t.y < WATER - 0.3 && isWater(t.x, t.z)) { p.body.applyImpulse({ x: 0, y: p.body.mass() * 26 * dt, z: 0 }, true); p.body.setLinearDamping(1.5); } p.pos.set(t.x, t.y, t.z); p.q.set(r.x, r.y, r.z, r.w); const k = p.t0 > 9 && !p.t.ball && !p.t.pin ? clamp(10 - p.t0) : 1; if (k <= 0) { p.alive = false; p.t.inst.hide(p.id); p.body.setEnabled(false); } else if (!p.body.isSleeping() || k < 1) p.t.inst.set(p.id, p.pos, p.q, p.s * k); } }
     if (p.t0 > 28 && hyp(p.x - pp.x, p.z - pp.z) > 45) restore(p);
   }
   for (let i = geysers.length - 1; i >= 0; i--) { const g = geysers[i]; g.t -= dt; if (g.t <= 0) { geysers.splice(i, 1); continue; } if (hyp(g.x - pp.x, g.z - pp.z) < 90) for (let k = 0; k < 2; k++) G.particles.splash(V3(g.x, g.y + rand(0, 4), g.z), 1, 1.35); }
 }
-export function restore(p) { p.knocked = false; p.alive = true; p.pos.set(p.x, p.y, p.z); yawQ(p.yaw, p.q); p.body.setEnabled(true); p.body.setBodyType(G.R.RigidBodyType.Fixed, true); p.body.setLinearDamping(0); p.body.setTranslation(p.pos, true); p.body.setRotation(p.q, true); p.col.setCollisionGroups(groups(CG.PROP, p.t.tree || p.t.ball ? ALL : CG.PROP | CG.RAG)); p.t.inst.set(p.id, p.pos, p.q, p.s); }
+export function restore(p) { p.knocked = false; p.alive = true; p.pos.set(p.x, p.y, p.z); yawQ(p.yaw, p.q); p.body.setEnabled(true); p.body.setBodyType(G.R.RigidBodyType.Fixed, true); p.body.setLinearDamping(0); p.body.setTranslation(p.pos, true); p.body.setRotation(p.q, true); p.col.setCollisionGroups(groups(CG.PROP, p.t.tree || p.t.ball ? ALL : CG.PROP | CG.RAG | CG.GOAT)); p.t.inst.set(p.id, p.pos, p.q, p.s); }
 export function resetProps() { geysers.length = 0; for (const l of [props, trees]) for (const p of l) if (p.knocked) restore(p); }
 
 export function buildProps() {

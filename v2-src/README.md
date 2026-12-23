@@ -19,6 +19,9 @@ Open `dist/index.html` in Chrome, or run the dev server:
 - **Boss Mode**: 2000 points wake Farmer Grimm. After that your score is your life.
 - **Free Roam**: no clock, endless quests, 25 golden bells.
 
+Survive long enough in Free Roam or Time Trial and a **zombie apocalypse** may break out. Headbutt zombies to cure them.
+Four bites turn you into a zombie goat for a few seconds. The menu button "Zombies" sets it to Someday, Soon (Free Roam: after 15 seconds) or Off.
+
 ## Controls
 
 | | On foot | In a car |

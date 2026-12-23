@@ -110,7 +110,7 @@ function mesh() {
 }
 function collider() {
   const R = G.R, hs = new Float32Array(H.length); for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) hs[i * (N + 1) + j] = at(i, j); // column-major: rows=z, cols=x
-  G.world.createCollider(R.ColliderDesc.heightfield(N, N, hs, { x: N * CELL, y: 1, z: N * CELL }).setFriction(0.9).setCollisionGroups(groups(CG.STATIC, ALL)));
+  G.terrainCol = G.world.createCollider(R.ColliderDesc.heightfield(N, N, hs, { x: N * CELL, y: 1, z: N * CELL }).setFriction(0.9).setCollisionGroups(groups(CG.STATIC, ALL))).handle;
 }
 function roadMeshes() {
   const tex = canvasTex(256, 512, (c, w, h) => {
